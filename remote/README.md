@@ -1,6 +1,6 @@
 # Relay for Android
 
-Download Relay-3.zip from the Homestead 2.1.0 release, extract it and install Relay.apk on your Android 7+ phone. The TV receiver is included in Homestead. No extra TV app is needed.
+Download Relay-4.zip from the Homestead 2.1.0 release, extract it and install Relay.apk on your Android 7+ phone. The TV receiver is included in Homestead. No extra TV app is needed.
 
 On a trusted home network, enable ADB debugging on the Fire TV. Open Homestead on the TV, then tap its name in Relay and approve the matching fingerprint on the TV. Relay remembers your last successful selection and reconnects by its installation ID. If your router blocks multicast DNS, tap Manual, enter the IPv4 address from Homestead’s Commands page and tap Connect. Tap Mirror and approve Android's screen capture prompt. Use landscape for best results. Tap Stop to end sharing. Volume support depends on your TV.
 

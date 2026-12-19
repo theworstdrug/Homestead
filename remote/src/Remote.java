@@ -12,7 +12,8 @@ import java.util.concurrent.*;
 public class Remote extends Activity {
     final ExecutorService worker = Executors.newSingleThreadExecutor();
     AdbConnection adb;
-    String connected, pending;
+    volatile String connected;
+    String pending;
     TextView status;
     EditText ip;
     Nearby nearby;
@@ -43,14 +44,16 @@ public class Remote extends Activity {
             public void found(String name,String id,String address){
                 lost(name);
                 heading.setText("Choose a TV");
-                Button tv=new Button(Remote.this);
-                tv.setAllCaps(false);
-                tv.setText(name);
+                Button tv=ui.key(name,"Connect",ui.accent,ui.onAccent);
+                tv.setPadding(dp(8),dp(8),dp(8),dp(8));
                 tv.setTag(name);
-                devices.addView(tv);
+                LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
+                params.bottomMargin=dp(6);
+                devices.addView(tv,params);
                 tv.setOnClickListener(v->{
                     choosing=false;
                     selected=id;
+                    tvName=name.split(" • ")[0];
                     ip.setVisibility(View.GONE);
                     ip.setText(address);
                     press("Connect");
@@ -60,66 +63,24 @@ public class Remote extends Activity {
         });
         nearby.start();
     }
-    LinearLayout panel;
+    Console ui;
+    String tvName="Fire TV";
     int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
     void show(String s){runOnUiThread(()->status.setText(s));}
 
     public void onCreate(Bundle b){
         super.onCreate(b);
-        ScrollView scroll=new ScrollView(this);
-        panel=new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(20),dp(40),dp(20),dp(48));
-        scroll.setBackgroundColor(0xff101721);
-        scroll.addView(panel);
-        setContentView(scroll);
-        TextView title=new TextView(this);
-        title.setText("Relay   /   Homestead");
-        title.setTextSize(25);
-        panel.addView(title);
-        ip=new EditText(this);
-        ip.setHint("Fire TV IPv4 address");
-        ip.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
-        ip.setText(getPreferences(0).getString("ip",""));
-        heading=new TextView(this);
-        heading.setPadding(0,dp(14),0,dp(6));
-        panel.addView(heading);
-        devices=new LinearLayout(this);
-        devices.setOrientation(LinearLayout.VERTICAL);
-        panel.addView(devices);
-        row("Refresh","Manual");
-        ip.setVisibility(View.GONE);
-        panel.addView(ip);
-        status=new TextView(this);
-        status.setTextColor(0xff83e6ca);
-        status.setMinHeight(dp(48));
-        panel.addView(status);
-        show("Enable ADB debugging on your TV");
-        row("Connect","Mirror","Stop");
-        panel.addView(new Space(this),1,dp(18));
-        row("","▲","");
-        row("◀","OK","▶");
-        row("","▼","");
-        row("Back","Home","Menu");
-        row("Rewind","Play / II","Forward");
-        row("Vol −","Mute","Vol +");
-        row("Settings","Updates");
+        ui=new Console(this);
     }
-    void row(String... labels){
-        LinearLayout line=new LinearLayout(this);
-        panel.addView(line);
-        for(String s:labels){
-            Button v=new Button(this);
-            v.setText(s);
-            v.setAllCaps(false);
-            v.setTextSize(15);
-            v.setPadding(0,0,0,0);
-            v.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                s.equals("OK")?0xff157463:0xff29384b));
-            if(s.isEmpty())v.setVisibility(View.INVISIBLE);
-            v.setOnClickListener(x->press(s));
-            line.addView(v,new LinearLayout.LayoutParams(0,dp(66),1));
-        }
+    protected void onResume(){
+        super.onResume();
+        ui.share.setText(Cast.active?"Stop":"Mirror");
+    }
+    public void onBackPressed(){
+        if(ui.picker.isShown() && connected!=null && connected.equals(ip.getText().toString().trim())){
+            ui.choose(false);
+            ui.title.setText(tvName);
+        }else super.onBackPressed();
     }
     void checkUpdates(){
         show("Checking GitHub…");
@@ -159,6 +120,24 @@ public class Remote extends Activity {
         });
     }
     void press(String label){
+        if(label.equals("Share")){
+            press(Cast.active || "Stop".contentEquals(ui.share.getText())?"Stop":"Mirror");
+            return;
+        }
+        if(label.equals("TVs")){
+            choosing=false;
+            ui.choose(true);
+            discover();
+            return;
+        }
+        if(label.equals("More")){
+            android.app.AlertDialog menu=new android.app.AlertDialog.Builder(this)
+                .setItems(new String[]{"TV settings","Check for updates","Reconnect"},
+                    (d,i)->press(new String[]{"Settings","Updates","Connect"}[i])).create();
+            menu.getWindow().setGravity(Gravity.BOTTOM);
+            menu.show();
+            return;
+        }
         if(label.equals("Refresh")){choosing=true;discover();return;}
         if(label.equals("Manual")){
             choosing=false;
@@ -172,6 +151,7 @@ public class Remote extends Activity {
         if(label.equals("Updates")){checkUpdates();return;}
         if(label.equals("Stop")){
             stopService(new Intent(this,Cast.class));
+            ui.share.setText("Mirror");
             show("Mirroring stopped");
             return;
         }
@@ -179,6 +159,9 @@ public class Remote extends Activity {
             show("Tap Stop before starting another share");return;
         }
         if(ip.getVisibility()==View.GONE && selected.isEmpty()){
+            if(label.equals("Connect") && devices.getChildCount()==1){
+                devices.getChildAt(0).performClick();return;
+            }
             show("Choose a nearby TV or tap Manual");return;
         }
         String device=selected;
@@ -205,7 +188,13 @@ public class Remote extends Activity {
                 }
                 execute(Keys.command(label));
                 getPreferences(0).edit().putString("ip",host).putString("tv",device).apply();
-                show("Connected  •  "+host);
+                if(label.equals("Connect"))runOnUiThread(()->{
+                    if(!host.equals(ip.getText().toString().trim()))return;
+                    if(device.isEmpty())tvName="Fire TV";
+                    ui.choose(false);
+                    ui.title.setText(tvName);
+                    show("Connected");
+                });
             }catch(Exception e){close();show("Connection failed • "+e.getMessage());}
         });
     }
@@ -227,6 +216,7 @@ public class Remote extends Activity {
                 runOnUiThread(()->{
                     Intent i=new Intent(this,Cast.class).putExtra("host",host).putExtra("key",key).putExtra("grant",data);
                     if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);
+                    ui.share.setText("Stop");
                     show("Sharing screen • tap Stop to end");
                 });
             }catch(Exception e){show("Receiver failed • "+e.getMessage());}
