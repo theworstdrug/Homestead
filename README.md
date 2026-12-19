@@ -1,5 +1,7 @@
 # Homestead
 
+
+**Android remote and screen mirroring** — [Relay setup and compatibility](remote/README.md) for Homestead 2.1.0.
 A replacement home screen for Fire TV: no advertising rows, no auto-playing trailers, no
 sponsored placements. Your inputs and your apps, and nothing else.
 

@@ -27,7 +27,6 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Asks GitHub whether there is a newer Homestead release than the one installed.
@@ -142,7 +141,7 @@ public final class UpdateChecker {
                     JSONObject a = assets.optJSONObject(i);
                     if (a == null) continue;
                     String name = a.optString("name", "");
-                    if (name.toLowerCase(Locale.US).endsWith(".apk")) {
+                    if ("homestead.apk".equalsIgnoreCase(name)) {
                         apkUrl = a.optString("browser_download_url", null);
                         size = a.optLong("size", 0);
                         break;
