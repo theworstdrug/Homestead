@@ -13,6 +13,7 @@
   <!-- The in-app ADB client (this TV's own adbd) and the daily GitHub Releases update
        check/download. No telemetry. See SECURITY.md. -->
   <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <!-- Development permission, granted via `pm grant`; lets TV Health apply settings
        fixes. Without it that page is read-only and shows the command instead. -->
   <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"/>
@@ -27,7 +28,7 @@
   <uses-feature android:name="android.software.live_tv" android:required="false"/>
   <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
 
-  <application android:label="Homestead"
+  <application android:name=".HomesteadApp" android:label="Homestead"
                android:icon="@drawable/ic_launcher"
                android:banner="@drawable/banner"
                android:allowBackup="false"

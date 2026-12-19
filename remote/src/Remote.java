@@ -15,6 +15,51 @@ public class Remote extends Activity {
     String connected, pending;
     TextView status;
     EditText ip;
+    Nearby nearby;
+    LinearLayout devices;
+    TextView heading;
+    String selected="";
+    boolean choosing=true;
+
+    protected void onStart(){
+        super.onStart();
+        discover();
+    }
+    protected void onStop(){
+        nearby.stop();
+        super.onStop();
+    }
+    void discover(){
+        if(nearby!=null)nearby.stop();
+        devices.removeAllViews();
+        heading.setText("Looking for TVs on your Wi-Fi…");
+        nearby=new Nearby(getSystemService(android.net.nsd.NsdManager.class),new Nearby.Listener(){
+            public void unavailable(){heading.setText("Discovery unavailable • try Manual");}
+            public void lost(String name){
+                View v=devices.findViewWithTag(name);
+                if(v!=null)devices.removeView(v);
+                if(devices.getChildCount()==0)heading.setText("Looking for TVs on your Wi-Fi…");
+            }
+            public void found(String name,String id,String address){
+                lost(name);
+                heading.setText("Choose a TV");
+                Button tv=new Button(Remote.this);
+                tv.setAllCaps(false);
+                tv.setText(name);
+                tv.setTag(name);
+                devices.addView(tv);
+                tv.setOnClickListener(v->{
+                    choosing=false;
+                    selected=id;
+                    ip.setVisibility(View.GONE);
+                    ip.setText(address);
+                    press("Connect");
+                });
+                if(choosing && id.equals(getPreferences(0).getString("tv","")))tv.performClick();
+            }
+        });
+        nearby.start();
+    }
     LinearLayout panel;
     int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
     void show(String s){runOnUiThread(()->status.setText(s));}
@@ -36,6 +81,14 @@ public class Remote extends Activity {
         ip.setHint("Fire TV IPv4 address");
         ip.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
         ip.setText(getPreferences(0).getString("ip",""));
+        heading=new TextView(this);
+        heading.setPadding(0,dp(14),0,dp(6));
+        panel.addView(heading);
+        devices=new LinearLayout(this);
+        devices.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(devices);
+        row("Refresh","Manual");
+        ip.setVisibility(View.GONE);
         panel.addView(ip);
         status=new TextView(this);
         status.setTextColor(0xff83e6ca);
@@ -106,6 +159,16 @@ public class Remote extends Activity {
         });
     }
     void press(String label){
+        if(label.equals("Refresh")){choosing=true;discover();return;}
+        if(label.equals("Manual")){
+            choosing=false;
+            selected="";
+            ip.setVisibility(View.VISIBLE);
+            ip.requestFocus();
+            ip.selectAll();
+            show("Enter the TV address and tap Connect");
+            return;
+        }
         if(label.equals("Updates")){checkUpdates();return;}
         if(label.equals("Stop")){
             stopService(new Intent(this,Cast.class));
@@ -115,11 +178,15 @@ public class Remote extends Activity {
         if(label.equals("Mirror") && Cast.active){
             show("Tap Stop before starting another share");return;
         }
+        if(ip.getVisibility()==View.GONE && selected.isEmpty()){
+            show("Choose a nearby TV or tap Manual");return;
+        }
+        String device=selected;
         String host=ip.getText().toString().trim();
         if(!android.util.Patterns.IP_ADDRESS.matcher(host).matches() || host.contains(":")){
             show("Enter the TV’s IPv4 address");return;
         }
-        getPreferences(0).edit().putString("ip",host).apply();
+
         worker.execute(()->{
             try{
                 if(adb==null || !host.equals(connected) || !adb.isAlive()){
@@ -137,6 +204,7 @@ public class Remote extends Activity {
                     return;
                 }
                 execute(Keys.command(label));
+                getPreferences(0).edit().putString("ip",host).putString("tv",device).apply();
                 show("Connected  •  "+host);
             }catch(Exception e){close();show("Connection failed • "+e.getMessage());}
         });

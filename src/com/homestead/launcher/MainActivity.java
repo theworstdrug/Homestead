@@ -117,6 +117,7 @@ public class MainActivity extends Activity implements HomeGrid.Listener {
     @Override
     protected void onResume() {
         super.onResume();
+        ((HomesteadApp) getApplication()).refreshDiscovery();
 
         // The user launched an app from the overlay while this start was still pending;
         // resuming now would cover it. Scoped to the current Home press.
